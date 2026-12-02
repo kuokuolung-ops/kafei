@@ -1,0 +1,90 @@
+/* 卡費管家 網頁版：鎖定畫面、第一次設定、密碼鍵盤 */
+html, body { background: var(--bg); }
+body { min-height: 100%; }
+html.locked #app { display: none; }
+#lock { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
+#lock.on { pointer-events: auto; background: var(--bg); overflow: auto; -webkit-overflow-scrolling: touch; }
+#lock .lk-ov, #lock .lk-banner { pointer-events: auto; }
+.lock-boot { padding: 3rem 1.5rem; font-size: 1.15rem; color: var(--ink-2); }
+
+/* 切到別的 App 時蓋住畫面（多工切換畫面不要露出金額） */
+body.privacy::after {
+  content: ''; position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg) url("icon.svg") center / 5.5rem no-repeat;
+}
+
+.lk-screen { min-height: 100%; display: flex; justify-content: center; }
+.lk-page {
+  width: min(32rem, 100%); padding: calc(1.2rem + env(safe-area-inset-top)) max(1.2rem, env(safe-area-inset-right)) calc(1.6rem + env(safe-area-inset-bottom)) max(1.2rem, env(safe-area-inset-left));
+  display: flex; flex-direction: column; gap: .9rem; font-size: 1.05rem;
+}
+.lk-page h1 { font-size: 1.5rem; margin: .3rem 0 0; line-height: 1.3; }
+.lk-page h2 { font-size: 1.25rem; margin: 0; }
+.lk-lead { margin: 0; color: var(--ink-2); line-height: 1.6; }
+.lk-brand { display: flex; align-items: center; gap: .7rem; }
+.lk-brand img { width: 3rem; height: 3rem; }
+.lk-brand b { display: block; font-size: 1.25rem; }
+.lk-brand small { color: var(--ink-3); font-size: .9rem; }
+.lk-go { width: 100%; min-height: 3.3rem; font-size: 1.12rem; }
+.lk-go.danger { color: var(--bad); border-color: #F1B9B2; background: var(--bad-soft); white-space: normal; }
+.lk-link { background: none; border: none; color: var(--brand-2); font-weight: 700; font-size: 1rem; padding: .7rem .5rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.lk-link:disabled { opacity: .45; }
+.lk-steps { margin: 0; padding-left: 1.6rem; display: grid; gap: .8rem; line-height: 1.55; }
+.lk-steps li::marker { font-weight: 800; color: var(--brand); }
+.lk-ic { display: inline-flex; vertical-align: -.25em; color: var(--me); }
+.lk-ic .ic { width: 1.35em; height: 1.35em; }
+.lk-points { margin: 0; padding-left: 1.3rem; display: grid; gap: .65rem; line-height: 1.55; }
+.lk-need { background: var(--brand-soft); border-radius: 12px; padding: .75rem .9rem; line-height: 1.55; color: var(--brand-2); }
+.lk-row { display: flex; gap: .6rem; }
+.lk-code { width: 100%; font-family: Consolas, "Cascadia Mono", ui-monospace, monospace; font-size: 16px; min-height: 5.5rem; }
+.lk-field { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; font-weight: 700; color: var(--ink-2); }
+.lk-field input { flex: 1; min-width: 10rem; font-size: 16px; }
+.lk-chips { display: flex; gap: .45rem; flex-wrap: wrap; }
+.lk-err { display: flex; gap: .55rem; align-items: flex-start; background: var(--bad-soft); color: #7E1810; border: 1px solid #F1B9B2; border-radius: 12px; padding: .7rem .85rem; font-weight: 600; line-height: 1.5; }
+.lk-err .ic { flex: none; margin-top: .2rem; }
+.lk-face { display: flex; justify-content: center; color: var(--brand); padding: .6rem 0 0; }
+.lk-face .ic { width: 4.5rem; height: 4.5rem; }
+.lk-face.ok { color: var(--ok); }
+.lk-unlock { gap: .7rem; }
+.lk-facebtn .ic { width: 1.4em; height: 1.4em; }
+
+/* 密碼鍵盤：大按鍵 */
+.pin { display: flex; flex-direction: column; align-items: center; gap: .55rem; padding: .4rem 0; }
+.pin-title { font-size: 1.3rem; font-weight: 800; text-align: center; }
+.pin-sub { color: var(--ink-3); font-size: .95rem; text-align: center; line-height: 1.5; }
+.pin-dots { display: flex; gap: .9rem; margin: .5rem 0 .1rem; }
+.pin-dots i { width: 1.05rem; height: 1.05rem; border-radius: 50%; border: 2px solid var(--ink-2); display: block; }
+.pin-dots i.on { background: var(--ink); border-color: var(--ink); }
+.pin.bad .pin-dots { animation: pin-shake .35s; }
+@keyframes pin-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-9px); } 75% { transform: translateX(9px); } }
+.pin-msg { min-height: 1.6em; color: var(--bad); font-weight: 700; text-align: center; font-size: .98rem; line-height: 1.5; }
+.pin-keys { display: grid; grid-template-columns: repeat(3, 4.9rem); gap: .8rem 1.3rem; justify-content: center; }
+.pk {
+  width: 4.9rem; height: 4.9rem; border-radius: 50%; border: 1px solid var(--line-2); background: var(--panel);
+  font-size: 1.85rem; font-weight: 700; color: var(--ink); cursor: pointer; font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 2px rgba(40, 33, 20, .08); touch-action: manipulation; -webkit-user-select: none; user-select: none;
+}
+.pk:active { background: var(--brand-soft); transform: scale(.97); }
+.pk.fn { border-color: transparent; background: none; box-shadow: none; font-size: 1.6rem; color: var(--ink-2); }
+.pk:disabled { opacity: .4; }
+@media (max-height: 700px) { .pin-keys { grid-template-columns: repeat(3, 4.2rem); gap: .6rem 1.1rem; } .pk { width: 4.2rem; height: 4.2rem; font-size: 1.6rem; } }
+
+/* 解鎖後的小視窗（改密碼、Face ID 第 2 次） */
+.lk-ov { position: fixed; inset: 0; z-index: 210; background: rgba(32, 27, 18, .45); display: flex; align-items: flex-end; justify-content: center; }
+.lk-card {
+  width: min(30rem, 100%); background: var(--bg); border-radius: 20px 20px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .25);
+  padding: 1.2rem max(1.1rem, env(safe-area-inset-right)) calc(1.1rem + env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left));
+  display: flex; flex-direction: column; gap: .8rem; max-height: 100%; overflow: auto;
+}
+@media (min-width: 700px) { .lk-ov { align-items: center; } .lk-card { border-radius: 20px; } }
+
+/* 上面的通知條（新版本、提示） */
+.lk-banner {
+  position: fixed; left: 50%; transform: translateX(-50%); top: calc(.6rem + env(safe-area-inset-top)); z-index: 220;
+  display: flex; align-items: center; gap: .7rem; width: min(30rem, calc(100% - 1.2rem));
+  background: #2A2722; color: #fff; border-radius: 14px; padding: .6rem .6rem .6rem 1rem; box-shadow: 0 8px 28px rgba(0, 0, 0, .3); font-weight: 600;
+}
+.lk-banner.err { background: var(--bad); }
+.lk-banner span { flex: 1; }
+.lk-banner button { background: none; border: 1px solid rgba(255, 255, 255, .55); color: #fff; border-radius: 9px; padding: .35rem .8rem; font-weight: 700; cursor: pointer; min-height: 2.4rem; }
+.lk-banner .lk-x { border: none; padding: .35rem .5rem; }
