@@ -18,6 +18,7 @@ var KAFEI_CLOUD = { proto: 1, ver: '__KAFEI_VERSION__' };
 var LOCK_TTL_MS = 150 * 1000;          // 編輯權：超過 2.5 分鐘沒消息就算放掉
 var SNAP_EVERY_MS = 20 * 60 * 1000;    // 歷史版本：同一台電腦最多 20 分鐘留一份
 var HISTORY_MAX = 30;                  // 歷史版本最多幾份（空間不夠時先刪最舊的）
+var PAST_MAX = 60;                       // 記得最近幾版的指紋（每個 16 個字）
 var STORE_LIMIT = 500 * 1024;          // Google 給每個專案的指令碼屬性總容量（一般帳號 500 KB）
 var STORE_RESERVE = 16 * 1024;         // 留給編輯權、手機連結等小設定
 var CHUNK = 8000;                      // 每個屬性最多 9 KB：壓縮後切成 8000 字一段
@@ -85,6 +86,7 @@ function state_(req, dev, devName, now) {
   var res = baseRes_(meta, l, now);
   res.mine = mine;
   if (req.wantData && meta.rev > 0 && meta.rev !== (req.haveRev | 0)) {
+    res.past = meta.past;
     var raw = readRev_(meta.rev, meta.n);
     if (raw == null) {
       meta = resetMeta_(meta.top);
@@ -154,7 +156,9 @@ function put_(req, dev, devName, now) {
   var oldRev = meta.rev, oldN = meta.n;
   var newMeta = {
     rev: newRev, top: newRev, hash: hash, updatedAt: new Date(now).toISOString(), updatedBy: devName, updatedDev: dev,
-    size: data.length, n: parts.length, bytes: bytes, snapAt: keepPrev ? now : (meta.snapAt || 0)
+    size: data.length, n: parts.length, bytes: bytes, snapAt: keepPrev ? now : (meta.snapAt || 0),
+    // 最近幾版的指紋：手機剛傳完、還沒收到回覆就被關掉時，下次靠這個知道「這份早就傳過了」，不用再問要用哪一份
+    past: (meta.rev > 0 && meta.hash ? [meta.hash.slice(0, 16)] : []).concat(meta.past).slice(0, PAST_MAX)
   };
   var set = { META: JSON.stringify(newMeta), HIST: JSON.stringify(hist) };
   parts.forEach(function (c, i) { set[chunkKey_(newRev, i)] = c; });
@@ -232,7 +236,8 @@ function meta_() {
   var m = readJSONProp_('META') || {};
   return {
     rev: m.rev | 0, top: Math.max(m.top | 0, m.rev | 0), hash: m.hash || '', updatedAt: m.updatedAt || null, updatedBy: m.updatedBy || '',
-    updatedDev: m.updatedDev || '', size: m.size | 0, n: m.n | 0, bytes: m.bytes | 0, snapAt: m.snapAt || 0
+    updatedDev: m.updatedDev || '', size: m.size | 0, n: m.n | 0, bytes: m.bytes | 0, snapAt: m.snapAt || 0,
+    past: Array.isArray(m.past) ? m.past : []
   };
 }
 function hist_() {
@@ -250,7 +255,7 @@ function checkedMeta_() {
   return meta;
 }
 function resetMeta_(top) {
-  var m = { rev: 0, top: top | 0, hash: '', updatedAt: null, updatedBy: '', updatedDev: '', size: 0, n: 0, bytes: 0, snapAt: 0 };
+  var m = { rev: 0, top: top | 0, hash: '', updatedAt: null, updatedBy: '', updatedDev: '', size: 0, n: 0, bytes: 0, snapAt: 0, past: [] };
   writeJSONProp_('META', m);
   return m;
 }

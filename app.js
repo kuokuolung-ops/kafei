@@ -10,7 +10,7 @@
   var PLAT = window.KafeiPlatform || null;
   var IS_WEB = !!PLAT;
   /* 雲端程式（.gs）的版本：.gs 有改才加。跟程式版本分開，換新版程式不用重新部署雲端 */
-  var CLOUD_VER = '1.2.1';
+  var CLOUD_VER = '1.2.2';
   var DEV_THIS = IS_WEB ? '這支手機' : '這台';
 
   /* ---------- 連線（token 只放在記憶體與 sessionStorage） ---------- */
@@ -223,18 +223,26 @@
     var shown = text != null ? text : (M.isNum(p.value) ? fmt(p.value) : '');
     var parsed = text != null ? M.parseAmount(text) : null;
     var bad = text != null && typeof parsed === 'number' && isNaN(parsed);
+    /* 點進來先全選，直接打就換掉。電腦忙的時候，全選可能排在前幾個字後面才做，8315 會變成 15：
+     * 所以一開始打字就馬上全選，已經打了就不再選 */
+    var fresh = useRef(false);
+    function selectNow(t) { if (!fresh.current) return; fresh.current = false; try { t.select(); } catch (x) { /* 沒關係 */ } }
     // 手機開著計算機時，點金額欄不要跳出鍵盤（用計算機「帶入」）
     return html`<input class=${'amt ' + (p.cls || '') + (bad ? ' bad' : '')} inputmode=${ui.narrow && ui.calcOpen ? 'none' : 'decimal'} autocomplete="off"
       value=${shown} placeholder=${p.placeholder || ''} aria-label=${p.label || ''} disabled=${p.disabled}
       ref=${p.inputRef}
-      onFocus=${function (e) { setText(M.isNum(p.value) ? String(p.value) : ''); var t = e.target; setTimeout(function () { try { t.select(); } catch (x) {} }, 0); }}
+      onFocus=${function (e) { setText(M.isNum(p.value) ? String(p.value) : ''); var t = e.target; fresh.current = true; setTimeout(function () { selectNow(t); }, 0); }}
       onInput=${function (e) {
+        fresh.current = false;
         var t = e.target.value; setText(t);
         var v = M.parseAmount(t);
         if (v === null) p.onChange(null); else if (!isNaN(v)) p.onChange(v);
       }}
       onBlur=${function () { setText(null); }}
-      onKeyDown=${function (e) { if (e.key === 'Enter') { e.preventDefault(); if (p.onEnter) p.onEnter(); else e.target.blur(); } }} />`;
+      onKeyDown=${function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); if (p.onEnter) p.onEnter(); else e.target.blur(); return; }
+        if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) selectNow(e.target);
+      }} />`;
   }
 
   function Modal(p) {
@@ -288,7 +296,7 @@
     var chip = cloudChip(p.sync || { mode: 'off' });
     var chipBtn = chip ? html`<button class=${'cloud-chip ' + chip.cls} title=${chip.title} onClick=${function () { p.open('settings:cloud'); }}>
         <${Icon} n=${chip.icon} /><span>${p.narrow ? chip.short || chip.text : chip.text}</span></button>` : null;
-    var addBtn = html`<button class="btn primary add-btn" title="記一筆（F4）" disabled=${p.ro} onClick=${p.openAdd}><${Icon} n="plus" />記一筆</button>`;
+    var addBtn = html`<button class="btn primary add-btn" title="記一筆（F4）" disabled=${p.addOff} onClick=${p.openAdd}><${Icon} n="plus" />記一筆</button>`;
     var nav = html`<nav class="month-nav" ref=${ref}>
         <button class="btn ghost icon" title="上個月" aria-label="上個月" onClick=${function () { p.go(M.addMonths(p.k, -1)); }}><${Icon} n="left" /></button>
         <button class="month-label" onClick=${function () { setOpen(!open); }} aria-haspopup="true" aria-expanded=${open}>
@@ -337,7 +345,7 @@
     return html`<nav class="bottom-bar" aria-label="功能">
       <button disabled=${!p.monthExists} aria-label=${p.data.settings.spouseName + '的報告'} onClick=${function () { p.open('report'); }}><${Icon} n="report" /><span>報告</span></button>
       <button class=${p.calcOpen ? 'on' : ''} aria-pressed=${!!p.calcOpen} onClick=${p.toggleCalc}><${Icon} n="calc" /><span>計算機</span></button>
-      <button class="add" disabled=${p.ro} onClick=${p.openAdd}><${Icon} n="plus" /><span>記一筆</span></button>
+      <button class="add" disabled=${p.addOff} onClick=${p.openAdd}><${Icon} n="plus" /><span>記一筆</span></button>
       <button onClick=${function () { p.open('year'); }}><${Icon} n="cal" /><span>年度</span></button>
       <button onClick=${function () { p.open('settings'); }}><${Icon} n="gear" /><span>設定</span></button>
     </nav>`;
@@ -363,11 +371,11 @@
     if (st.mode === 'readonly') {
       var l = st.lock || {};
       if (ui.narrow) {
-        return html`<div class="sync-banner ro slim" role="status"><div><b>現在只能看</b>，「${l.devName || '另一台電腦'}」正在編輯</div>
+        return html`<div class="sync-banner ro slim" role="status"><div><b>現在只能看</b>，「${l.devName || '另一台電腦'}」正在編輯${p.waiting ? html`<br /><b>剛記的 ${p.waiting} 筆</b>先留在這支手機，接手編輯就會加進去` : null}</div>
           <button class="btn primary" onClick=${p.takeover}>接手編輯</button></div>`;
       }
       return html`<div class="sync-banner ro" role="status"><${Icon} n="eye" />
-        <div><b>${DEV_THIS}現在只能看</b>：「${l.devName || '另一台電腦'}」正在編輯${l.beat ? '（最後連線 ' + hhmm(l.beat) + '）' : ''}。要在${DEV_THIS}改，請按「接手編輯」。</div>
+        <div><b>${DEV_THIS}現在只能看</b>：「${l.devName || '另一台電腦'}」正在編輯${l.beat ? '（最後連線 ' + hhmm(l.beat) + '）' : ''}。要在${DEV_THIS}改，請按「接手編輯」。${p.waiting ? html`<br /><b>剛記的 ${p.waiting} 筆</b>先留在${DEV_THIS}，接手編輯就會加進去。` : null}</div>
         <button class="btn primary" onClick=${p.takeover}>接手編輯</button></div>`;
     }
     if (st.mode === 'error') {
@@ -386,6 +394,7 @@
     var nextCls = !n ? '' : nd < 0 ? ' late' : nd <= 3 ? ' soon' : '';
     var left = mc.billCount - mc.paidCount;
     var done = mc.billCount > 0 && !left && mc.fixedPaid === mc.fixedCount && !mc.waiting.length;
+    var old = M.leftUnpaid(p.data, p.k, p.now), oldKs = old.map(function (x) { return x.k; }).filter(function (x, i, l) { return l.indexOf(x) === i; });
     return html`<section class="sum">
       <div class="sum-main">
         <h2 class="sum-lab">${me}${done ? '總共出' : '要準備'}${mc.est ? html`<span class="est">暫估</span>` : null}</h2>
@@ -401,6 +410,9 @@
       <p class=${'sum-next' + nextCls}>${n
         ? html`下一筆 <b>${p.narrow ? '' : M.fmtMD(n.due) + '（' + M.WEEK[n.due.getDay()] + '）'}${n.card.name} ${fmt(n.need)}</b>，${nd < 0 ? '過了扣款日 ' + (-nd) + ' 天' : nd === 0 ? '今天扣款' : '還有 ' + nd + ' 天'}${left > 1 ? html`<span class="left-n">${p.narrow ? '剩 ' + left + ' 張' : '總共還有 ' + left + ' 張沒繳'}</span>` : null}`
         : mc.billCount ? '這個月的卡費都繳完了' : '這個月還沒有帳單'}</p>
+      ${old.length ? html`<p class="sum-old" onClick=${function () { p.go(oldKs[0]); }}><span>${oldKs.map(function (kk, i) {
+        return html`${i ? '；' : ''}<b>${M.parseKey(kk).m} 月的${old.filter(function (x) { return x.k === kk; }).map(function (x) { return x.name; }).join('、')}</b>`;
+      })}過了扣款日，還沒標已繳</span><a class="go" href="#" onClick=${function (e) { e.preventDefault(); }}>去 ${M.parseKey(oldKs[0]).m} 月看</a></p>` : null}
       ${mc.waiting.length ? html`<p class="sum-est">${mc.waiting.join('、')}的帳單還沒填${mc.est ? '，先用記下來的明細估' : ''}</p>` : null}
     </section>`;
   }
@@ -472,6 +484,7 @@
     }
     var note = M.noteParts(cm.note);
     var noItems = !cm.items.some(function (it) { return M.isNum(it.amount); });
+    var itemSum = Math.round(cm.items.reduce(function (t, it) { return t + (M.isNum(it.amount) ? it.amount : 0); }, 0) * 100) / 100;
     var calcText = c.manual
       ? (noItems ? '沒有列明細，直接填的金額' : c.wife !== c.wifeAuto ? '已手動調整（照算 ' + fmt(c.wifeCalc) + '）' : '手動輸入（跟照算一樣）')
       : (c.wifeCalc !== c.wifeAuto ? '照算 ' + fmt(c.wifeCalc) + '，去掉小數' : '照明細自動算');
@@ -536,6 +549,8 @@
           <span>${sp}自己的 <b>${fmt(c.wifeOwn)}</b></span>
           <span class="w">照算 <b>${fmt(c.wifeCalc)}</b></span>
         </div>
+        ${c.billSet && itemSum > c.bill ? html`<p class="check" role="status">明細加起來 ${fmt(itemSum)}，比帳單多 ${fmt(itemSum - c.bill)}。看一下帳單有沒有少打數字，或有明細該記到別的月份</p>`
+          : c.billSet && c.me < 0 ? html`<p class="check" role="status">${sp}出的比這期要繳多 ${fmt(-c.me)}，看一下金額</p>` : null}
       </div>
 
       <div class="block">
@@ -611,13 +626,13 @@
           ${askDel ? html`<${Confirm} title=${'刪掉 ' + M.monthLabel(p.k)} danger=${true} okText="刪掉這個月" msg=${delText()}
             onCancel=${function () { setAskDel(false); }} onOk=${function () { setAskDel(false); p.removeMonth(p.k); }} />` : null}`;
     if (p.narrow) {
-      return html`<${Summary} mc=${mc} data=${data} now=${p.now} narrow=${true} />
+      return html`<${Summary} mc=${mc} data=${data} k=${p.k} go=${p.go} now=${p.now} narrow=${true} />
         <section class="m-list">${listPart}
           ${!mc.cards.length ? html`<p class="nobill-note">還沒有卡片，到「設定 → 卡片」新增。</p>` : null}</section>`;
     }
     // 電腦：像攤開的帳本，左頁是這個月、右頁是選到的那張卡
     return html`<div class="cols">
-        <section class="pg-l"><${Summary} mc=${mc} data=${data} now=${p.now} />${listPart}
+        <section class="pg-l"><${Summary} mc=${mc} data=${data} k=${p.k} go=${p.go} now=${p.now} />${listPart}
         </section>
         <section class="pg-r">${selRow ? html`<${CardDetail} key=${selRow.card.id + p.k} r=${selRow} data=${data} now=${p.now} ro=${p.ro}
             focusBill=${p.focusBill === selRow.card.id} onFocused=${p.onFocused}
@@ -969,7 +984,7 @@
       ${tab === 'display' && html`<div><${DisplaySettings} data=${data} update=${p.update} ro=${p.ro} roNote=${roNote} font=${p.font} setFont=${p.setFont} /></div>`}
       ${tab === 'data' && html`<${DataSettings} info=${p.info} toast=${p.toast} onRestored=${p.onRestored} ro=${p.ro} cloudOn=${p.cloud && p.cloud.sync.mode !== 'off'} getJSON=${p.getJSON} />`}
       ${tab === 'cloud' && html`<${CloudSettings} cloud=${p.cloud} info=${p.info} toast=${p.toast} />`}
-      ${tab === 'phone' && html`<${SecuritySettings} toast=${p.toast} pending=${!!(p.cloud && p.cloud.sync && p.cloud.sync.pending)} />`}
+      ${tab === 'phone' && html`<${SecuritySettings} toast=${p.toast} pending=${!!(p.cloud && p.cloud.sync && (p.cloud.sync.pending || ((p.cloud.cfg && p.cloud.cfg.inbox) || []).length))} />`}
     </${Modal}>`;
   }
 
@@ -1483,6 +1498,9 @@
     var syncMode = useRef('off');
     var userNav = useRef(false);
     var roToastAt = useRef(0);
+    var openAddRef = useRef(null);
+    var inboxBusy = useRef(false);
+    var cfgQueue = useRef(Promise.resolve());
     dataRef.current = data;
     syncMode.current = sync.mode;
     // 雲端同步中、別台在編輯、等使用者選資料時：這台只能看
@@ -1511,9 +1529,13 @@
 
     /* ---------- 雲端同步 ---------- */
     function relay(url, body) { return api('cloud-relay', { url: url, body: body }); }
+    /* 一次存一份、照順序：同步紀錄跟「先記著」的那幾筆會搶著存，亂了順序舊的會蓋掉新的 */
     function saveCfg(cfg) {
       setCfgVer(function (v) { return v + 1; });
-      return api('cloud-config', { op: 'save', cfg: cfg }).then(function (r) { if (!r.ok) throw new Error(r.error || '雲端設定存不起來'); });
+      var job = cfgQueue.current.then(function () { return api('cloud-config', { op: 'save', cfg: cfg }); })
+        .then(function (r) { if (!r.ok) throw new Error(r.error || '雲端設定存不起來'); });
+      cfgQueue.current = job.catch(noop);
+      return job;
     }
     /* 換成雲端的資料（同時存到這台） */
     function adoptCloud(json) {
@@ -1620,7 +1642,7 @@
           }
           if (r.app !== 'kafei-cloud') throw new Error('這個網址不是卡費管家的雲端程式');
           if (r.proto !== S.PROTO) throw new Error('雲端程式的版本不合，請複製新的程式碼重新部署');
-          if (cfg.connectedUrl !== url) { cfg.syncedRev = 0; cfg.syncedHash = ''; cfg.views = null; }
+          if (cfg.connectedUrl !== url) { cfg.syncedRev = 0; cfg.syncedHash = ''; cfg.sentHash = ''; cfg.views = null; }
           cfg.url = url;
           cfg.key = key;
           cfg.enabled = true;
@@ -1667,7 +1689,7 @@
         return (c.ctl ? c.ctl.beforeClose(5000) : Promise.resolve()).then(function () {
           stopSync();
           setSync({ mode: 'off' });
-          c.cfg = { devId: c.cfg.devId, devName: c.cfg.devName, machine: c.cfg.machine };
+          c.cfg = { devId: c.cfg.devId, devName: c.cfg.devName, machine: c.cfg.machine, inbox: c.cfg.inbox };
           return saveCfg(c.cfg);
         });
       },
@@ -1721,7 +1743,7 @@
           Promise.resolve(f).then(function () { location.reload(); }, function () { location.reload(); });
         }
         if (e.key === 'F2') { e.preventDefault(); setCalcOpen(function (o) { return !o; }); }
-        if (e.key === 'F4' && !e.altKey) { e.preventDefault(); setAdding(true); }
+        if (e.key === 'F4' && !e.altKey) { e.preventDefault(); if (openAddRef.current) openAddRef.current(); }
       }
       // 視窗回到前景：問一下雲端有沒有新的（網頁版由 platform 處理切到背景、切回來）
       function wake() { var ctl = cloud.current.ctl; if (ctl && !document.hidden) ctl.wake(); }
@@ -1780,6 +1802,42 @@
         window.kafeiFlush = null;
       };
     }, []);
+
+    /* 還沒跟雲端對好（剛打開、剛切回來）就先記的那幾筆：放在 cfg.inbox，跟雲端設定一起存（手機版有加密），
+     * 對好了、這台可以改了才加進去，所以不會跟雲端的新資料打架，關掉再開也還在。編號一樣的不會加第二次 */
+    function inboxOf() { var c = cloud.current.cfg; return (c && c.inbox) || []; }
+    function holdOff() {
+      var c = cloud.current, g = c.cfg, m = syncMode.current;
+      if (m === 'connecting' || m === 'readonly' || m === 'conflict') return true;
+      if (m === 'off') return !!(g && g.enabled && g.url && g.key); // 有開雲端、只是還沒開始同步（剛打開那一瞬間）
+      return !!(c.ctl && c.ctl.unsure());
+    }
+    function drainInbox() {
+      var list = inboxOf();
+      if (!list.length || inboxBusy.current || !dataRef.current || holdOff()) return;
+      inboxBusy.current = true;
+      var gone = list.filter(function (q) { return !dataRef.current.cards.some(function (c) { return c.id === q.card; }); });
+      update(function (d) {
+        list.forEach(function (q) {
+          var card = d.cards.find(function (c) { return c.id === q.card; }), cm = d.months[q.k] && d.months[q.k].cards[q.card];
+          if (card && !(cm && cm.items.some(function (i) { return i.id === q.it.id; }))) q.made = M.addItem(d, q.k, card, q.it, today()) || q.made;
+        });
+      });
+      gone.forEach(function (q) { toast('「' + q.name + '」這張卡已經刪掉了，剛剛記的 ' + (q.it.name ? q.it.name + ' ' : '') + fmt(q.it.amount) + ' 沒有加進去', { err: true, ms: 12000 }); });
+      setTimeout(function () {
+        flushRef.current().catch(noop).then(function () {
+          inboxBusy.current = false;
+          var saved = lastSaved.current || '', cfg = cloud.current.cfg;
+          var left = inboxOf().filter(function (q) { return gone.indexOf(q) < 0 && saved.indexOf('"' + q.it.id + '"') < 0; }); // 真的存進去了才清掉
+          if (!cfg || left.length === inboxOf().length) return;
+          cfg.inbox = left;
+          return saveCfg(cfg);
+        }).catch(noop);
+      }, 50);
+    }
+    var drainRef = useRef(null);
+    drainRef.current = drainInbox;
+    useEffect(function () { if (boot.phase === 'ready') drainRef.current(); }, [sync, boot.phase]);
 
     var fontSize = fontPref || (data && data.settings.fontSize);
     useEffect(function () {
@@ -1892,19 +1950,33 @@
     }
     /* 記一筆：月份還沒建立就一起建立；復原只拿掉這一筆（月份是這次建的、裡面沒別的東西，就一起收掉） */
     function addQuick(card, kk, it, again) {
-      var id = M.uid('i'), made = false;
-      update(function (d) { made = M.addItem(d, kk, card, { id: id, name: it.name, amount: it.amount, split: it.split }, today()); });
+      var id = M.uid('i'), q = { k: kk, card: card.id, name: card.name, made: false, it: { id: id, name: it.name, amount: it.amount, split: it.split } };
+      var cfg = cloud.current.cfg, later = !!cfg && holdOff();
+      if (later) {
+        cfg.inbox = inboxOf().concat([q]);
+        saveCfg(cfg).catch(function (e) {
+          cfg.inbox = inboxOf().filter(function (x) { return x !== q; });
+          toast('剛剛那一筆沒有存到，請再記一次（' + e.message + '）', { err: true, ms: 10000 });
+        });
+      } else {
+        update(function (d) { q.made = M.addItem(d, kk, card, q.it, today()); });
+      }
       var who = { half: '對半', wife: data.settings.spouseName, me: data.settings.meName }[it.split];
       var undo = function () {
+        var c = cloud.current.cfg, left = inboxOf().filter(function (x) { return x.it.id !== id; });
+        if (c && left.length !== inboxOf().length) { c.inbox = left; saveCfg(c).catch(noop); }
+        var m0 = dataRef.current.months[kk], cm0 = m0 && m0.cards[card.id];
+        if (!cm0 || !cm0.items.some(function (x) { return x.id === id; })) return; // 還沒加進去，拿掉暫存的就好
         update(function (d) {
           var m = d.months[kk], cm = m && m.cards[card.id];
           if (!cm) return;
-          cm.items = cm.items.filter(function (q) { return q.id !== id; });
-          if (made && !m.memo && !Object.keys(m.cards).some(function (c) { return M.hasData(m.cards[c]); }) && !Object.keys(m.fixed).some(function (f) { return m.fixed[f].paid; })) delete d.months[kk];
+          cm.items = cm.items.filter(function (x) { return x.id !== id; });
+          if (q.made && !m.memo && !Object.keys(m.cards).some(function (c) { return M.hasData(m.cards[c]); }) && !Object.keys(m.fixed).some(function (f) { return m.fixed[f].paid; })) delete d.months[kk];
         });
       };
       // 接著記下一筆時不跳提示（會蓋住數字鍵），「記好了」和復原顯示在記一筆的畫面裡
-      if (!again) toast('已記到 ' + M.parseKey(kk).m + ' 月 ' + card.name + '：' + (it.name ? it.name + ' ' : '') + fmt(it.amount) + '（' + who + '）', { ms: 7000, action: { label: '復原', run: undo } });
+      if (!again) toast((later ? '先記下來了，' : '已記到 ') + M.parseKey(kk).m + ' 月 ' + card.name + '：' + (it.name ? it.name + ' ' : '') + fmt(it.amount) + '（' + who + '）'
+        + (later ? (addOff ? '。接手編輯就會加進去' : '。跟雲端對好就加進去') : ''), { ms: 7000, action: { label: '復原', run: undo } });
       return undo;
     }
     /* 刪掉沒用過的卡片、固定支出（用過的只能停用，不然舊月份會對不起來） */
@@ -1938,31 +2010,33 @@
     var settingsOpen = modal === 'settings' || modal === 'settings:cloud';
     var cloudProps = { cfg: cloud.current.cfg || {}, sync: sync, act: cloudAct, sp: data.settings.spouseName, me: data.settings.meName };
     var toggleCalc = function () { setCalcOpen(!calcOpen); };
-    var openAdd = function () { if (!ro) { setCalcOpen(false); setAdding(true); } };
+    var addOff = ro && sync.mode !== 'connecting'; // 還在同步也可以先記（見 addQuick）
+    var openAdd = function () { if (addOff) { update(noop); return; } setCalcOpen(false); setAdding(true); }; // 不能記的時候，update 會說為什麼
+    openAddRef.current = openAdd;
     var fillBill = function (id) { setFocusBill(id); if (narrow) setSheet(id); else setSel(id); };
     var onFocused = function () { setFocusBill(null); };
-    var banner = html`<${SyncBanner} sync=${sync} takeover=${cloudAct.takeover} openCloud=${function () { setModal('settings:cloud'); }} />`;
+    var banner = html`<${SyncBanner} sync=${sync} waiting=${inboxOf().length} takeover=${cloudAct.takeover} openCloud=${function () { setModal('settings:cloud'); }} />`;
     var sheetRow = narrow && month && sheet ? mc.cards.find(function (r) { return r.card.id === sheet; }) : null;
     var chipS = cloudChip(sync);
     return html`<${UI.Provider} value=${{ narrow: narrow, calcOpen: calcOpen }}><div class=${narrow ? 'app phone' : 'app'}>
       <${TopBar} data=${data} k=${k} now=${now} go=${go} save=${save} monthExists=${!!month} sync=${sync} narrow=${narrow}
-        calcOpen=${calcOpen} toggleCalc=${toggleCalc} ro=${ro} openAdd=${openAdd}
+        calcOpen=${calcOpen} toggleCalc=${toggleCalc} ro=${ro} addOff=${addOff} openAdd=${openAdd}
         open=${setModal} retrySave=${function () { flushSave(); }} />
       ${banner}
       <main>${month
-        ? html`<fieldset class="plain" disabled=${ro}><${MonthView} data=${data} k=${k} mc=${mc} sel=${sel} setSel=${setSel} now=${now} update=${update} ro=${ro}
+        ? html`<fieldset class="plain" disabled=${ro}><${MonthView} data=${data} k=${k} go=${go} mc=${mc} sel=${sel} setSel=${setSel} now=${now} update=${update} ro=${ro}
             narrow=${narrow} openCard=${setSheet} fillBill=${fillBill} focusBill=${focusBill} onFocused=${onFocused} removeMonth=${removeMonth}
             updateCard=${updateCard} togglePaid=${togglePaid} updateFixed=${updateFixed} removeEntry=${removeEntry} /></fieldset>`
         : html`<${EmptyMonth} data=${data} k=${k} latest=${latest !== k ? latest : null} go=${go} ro=${ro}
             onCreate=${function () { update(function (d) { d.months[k] = M.createMonth(d, k, today()); }); if (!ro) toast(M.monthLabel(k) + '已建立'); }} />`}
       </main>
-      ${narrow && html`<${BottomBar} data=${data} monthExists=${!!month} calcOpen=${calcOpen} toggleCalc=${toggleCalc} open=${setModal} ro=${ro} openAdd=${openAdd} />`}
+      ${narrow && html`<${BottomBar} data=${data} monthExists=${!!month} calcOpen=${calcOpen} toggleCalc=${toggleCalc} open=${setModal} addOff=${addOff} openAdd=${openAdd} />`}
       ${sheetRow && html`<${CardSheet} r=${sheetRow} list=${mc.cards} k=${k} data=${data} now=${now} ro=${ro} banner=${banner}
         chip=${chipS ? html`<span class=${'cloud-chip mini ' + chipS.cls}><${Icon} n=${chipS.icon} /></span>` : null}
         go=${setSheet} onClose=${function () { setSheet(null); }} calcOpen=${calcOpen} toggleCalc=${toggleCalc}
         focusBill=${focusBill} onFocused=${onFocused}
         updateCard=${updateCard} onPaid=${function () { togglePaid(sheetRow.card); }} removeEntry=${removeEntry} />`}
-      ${adding && !ro ? html`<${QuickAdd} data=${data} now=${now} onSave=${addQuick} onClose=${function () { setAdding(false); }} />` : null}
+      ${adding ? html`<${QuickAdd} data=${data} now=${now} onSave=${addQuick} onClose=${function () { setAdding(false); }} />` : null}
       ${modal === 'report' && month && html`<${ReportModal} data=${data} k=${k} now=${now} update=${update} toast=${toast} ro=${ro} onClose=${function () { setModal(null); }} />`}
       ${modal === 'year' && html`<${YearModal} data=${data} k=${k} now=${now} go=${function (key) { go(key); setModal(null); }} onClose=${function () { setModal(null); }} />`}
       ${settingsOpen && html`<${SettingsModal} key=${modal} tab=${modal === 'settings:cloud' ? 'cloud' : 'cards'} data=${data} update=${update} removeSetting=${removeSetting}

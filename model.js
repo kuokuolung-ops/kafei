@@ -400,6 +400,20 @@
     return res;
   }
 
+  /* 前兩個月有沒有過了扣款日、還沒標已繳的卡：新的月份一建立，畫面就只看新的，舊的漏繳了不會有人講。
+   * 更早的不算（多半只是忘了標），不要一直煩人 */
+  function leftUnpaid(data, k, today) {
+    var out = [];
+    [addMonths(k, -2), addMonths(k, -1)].forEach(function (kk) {
+      if (!data.months[kk]) return;
+      monthCalc(data, kk, today).cards.forEach(function (r) {
+        var late = -daysFrom(today, r.due);
+        if (r.calc.hasBill && r.calc.need > 0 && !(r.cm && r.cm.paid) && late > 0 && late <= 62) out.push({ k: kk, name: r.card.name, late: late });
+      });
+    });
+    return out;
+  }
+
   function yearRows(data, year, today) {
     var rows = [];
     for (var m = 1; m <= 12; m++) {
@@ -469,7 +483,7 @@
     fmtMD: fmtMD, fmtWeek: fmtWeek, isoDate: isoDate, fromIso: fromIso,
     fmt: fmt, parseAmount: parseAmount, truncate: truncate, roundDownTo: roundDownTo,
     newData: newData, normalize: normalize, normCardMonth: normCardMonth, newCardMonth: newCardMonth,
-    createMonth: createMonth, freqIncludes: freqIncludes, latestKey: latestKey, initialKey: initialKey, openKey: openKey, noteParts: noteParts, joinNote: joinNote,
+    createMonth: createMonth, freqIncludes: freqIncludes, latestKey: latestKey, initialKey: initialKey, openKey: openKey, leftUnpaid: leftUnpaid, noteParts: noteParts, joinNote: joinNote,
     quickKey: quickKey, addItem: addItem, cardsByUse: cardsByUse, frequentItems: frequentItems, cardUsed: cardUsed, fixedUsed: fixedUsed,
     cardCalc: cardCalc, hasData: hasData, cardsForMonth: cardsForMonth, fixedForMonth: fixedForMonth,
     fixedEntry: fixedEntry, cardStatus: cardStatus, statusText: statusText, monthCalc: monthCalc, yearRows: yearRows,

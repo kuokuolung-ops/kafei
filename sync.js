@@ -238,6 +238,7 @@
     var st = { mode: 'off', pushing: false, pending: false, lock: null, mine: false, cloud: null, lastOkAt: null, error: '', errorCode: '' };
     var running = false, again = false, timer = null, connectTimer = null;
     var needState = true, wantForce = false, lastBeatAt = 0, firstPendingAt = 0, retryIdx = 0, stopped = true;
+    var asking = false; // 手上沒有編輯權、正在跟雲端對（例如手機剛切回來）：雲端可能有比較新的資料
     var gen = 0; // 每次 start／resume／stop 加一：手機切出去又回來時，還沒做完的「關程式前」工作要作廢
     var isActive = o.active || function () { return true; };
 
@@ -262,6 +263,7 @@
 
     function loop() {
       if (st.mode === 'conflict') return Promise.resolve();
+      asking = needState && !st.mine;
       return step().then(function () { retryIdx = 0; }, function (e) {
         if (stopped) return;
         if (e && e.net) {
@@ -271,7 +273,7 @@
           set({ mode: 'error', error: (e && e.message) || String(e), errorCode: (e && e.code) || '', pushing: false });
           schedule(T.errorRetry);
         }
-      });
+      }).then(function () { if (asking) { asking = false; if (!stopped) emit(); } });
     }
 
     function call(req, xo) {
@@ -355,7 +357,9 @@
             return;
           }
           if (r.rev !== syncedRev()) {
-            if (!L.pending || blankLocal(L.json)) {
+            // 上次傳上去了，只是沒收到回覆就被關掉（手機鎖起來常這樣），之後別台又改過：這台沒有新的修改，直接換成雲端最新的
+            var sentAlready = L.pending && cfg.sentHash === L.hash && (r.past || []).indexOf(L.hash.slice(0, 16)) >= 0;
+            if (!L.pending || sentAlready || blankLocal(L.json)) {
               return adopt(r, false, blankLocal(L.json) && !syncedRev()).then(function () {
                 return localState().then(function (l2) { L = l2; });
               });
@@ -394,8 +398,15 @@
       }
     }
 
+    /* 送出去之前先記下送的是哪一份（不等它存好）：沒收到回覆就被關掉時，下次才認得出來 */
+    function markSent(hash) {
+      if (cfg.sentHash === hash) return;
+      cfg.sentHash = hash;
+      Promise.resolve(o.saveCfg(cfg)).catch(function () {});
+    }
     function push(L) {
       set({ mode: 'editing', pushing: true });
+      markSent(L.hash);
       return call({ op: 'put', baseRev: syncedRev(), data: L.json, hash: L.hash, force: false }).then(function (r) {
         if (!r.ok) {
           // 雲端被改過或編輯權被拿走：重新問雲端，交給 step 處理（會問使用者）
@@ -534,6 +545,7 @@
           if (running || st.mode === 'readonly' || st.mode === 'conflict' || st.mode === 'connecting') return Promise.resolve();
           return localState().then(function (L) {
             if (!L || !L.pending || my !== gen) return;
+            markSent(L.hash);
             // 存檔跟放掉編輯權同一次送出去：手機切走後很快就會被暫停，分兩次送第二次常常送不到
             return call({ op: 'put', baseRev: syncedRev(), data: L.json, hash: L.hash, force: false, release: true }, xo).then(function (r) {
               if (!r.ok) return;
@@ -549,6 +561,8 @@
         })();
         return Promise.race([work, sleep(ms)]);
       },
+      /* 還沒跟雲端對好：這時候「記一筆」先放一邊，對好了再加進去，才不會跟雲端的新資料打架 */
+      unsure: function () { return enabled() && st.mode === 'editing' && (asking || (needState && !st.mine)); },
       state: function () { return assign({}, st); },
       shortTime: shortTime
     };
