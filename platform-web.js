@@ -10,7 +10,7 @@
   var P = window.htmPreact, S = window.KafeiSync;
   var html = P.html, render = P.render, useState = P.useState, useEffect = P.useEffect, useRef = P.useRef;
 
-  var VERSION = '1.4.1';
+  var VERSION = '1.5.0';
   var DB_NAME = 'kafei-guanjia', DB_VER = 1;
   var KEEP_BACKUPS = 30;
   var PIN_LEN = 6, PBKDF2_ITER = 600000;
@@ -860,6 +860,7 @@
       });
     }).then(function () {
       try { localStorage.removeItem('kafeiCalcPos'); } catch (e) { /* 沒關係 */ }
+      if (window.KafeiTheme) window.KafeiTheme.forget();
       location.reload();
     });
   }

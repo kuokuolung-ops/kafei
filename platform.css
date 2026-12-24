@@ -26,7 +26,7 @@ body.privacy::after {
 .lk-brand b { display: block; font-size: 1.25rem; }
 .lk-brand small { color: var(--ink-3); font-size: max(16px, .9rem); }
 .lk-go { width: 100%; min-height: 3.3rem; font-size: 1.12rem; }
-.lk-go.danger { color: var(--bad); border-color: #F1B9B2; background: var(--bad-soft); white-space: normal; }
+.lk-go.danger { color: var(--bad); border-color: var(--edge-bad); background: var(--bad-soft); white-space: normal; }
 .lk-link { background: none; border: none; color: var(--brand-2); font-weight: 700; font-size: 1rem; padding: .7rem .5rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .lk-link:disabled { opacity: .45; }
 .lk-steps { margin: 0; padding-left: 1.6rem; display: grid; gap: .8rem; line-height: 1.55; }
@@ -40,7 +40,7 @@ body.privacy::after {
 .lk-field { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; font-weight: 700; color: var(--ink-2); }
 .lk-field input { flex: 1; min-width: 10rem; font-size: 16px; }
 .lk-chips { display: flex; gap: .45rem; flex-wrap: wrap; }
-.lk-err { display: flex; gap: .55rem; align-items: flex-start; background: var(--bad-soft); color: #7E1810; border: 1px solid #F1B9B2; border-radius: var(--radius); padding: .7rem .85rem; font-weight: 600; line-height: 1.5; }
+.lk-err { display: flex; gap: .55rem; align-items: flex-start; background: var(--bad-soft); color: var(--bad-ink); border: 1px solid var(--edge-bad); border-radius: var(--radius); padding: .7rem .85rem; font-weight: 600; line-height: 1.5; }
 .lk-err .ic { flex: none; margin-top: .2rem; }
 .lk-face { display: flex; justify-content: center; color: var(--brand); padding: .6rem 0 0; }
 .lk-face .ic { width: 4.5rem; height: 4.5rem; }
@@ -70,7 +70,7 @@ body.privacy::after {
 @media (max-height: 700px) { .pin-keys { grid-template-columns: repeat(3, 4.2rem); gap: .6rem 1.1rem; } .pk { width: 4.2rem; height: 4.2rem; font-size: 1.6rem; } }
 
 /* 解鎖後的小視窗（改密碼、Face ID 第 2 次） */
-.lk-ov { position: fixed; inset: 0; z-index: 210; background: rgba(12, 28, 21, .45); display: flex; align-items: flex-end; justify-content: center; }
+.lk-ov { position: fixed; inset: 0; z-index: 210; background: var(--scrim); display: flex; align-items: flex-end; justify-content: center; }
 .lk-card {
   width: min(30rem, 100%); background: var(--bg); border-radius: 8px 8px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, .25);
   padding: 1.2rem max(1.1rem, env(safe-area-inset-right)) calc(1.1rem + env(safe-area-inset-bottom)) max(1.1rem, env(safe-area-inset-left));
@@ -82,9 +82,9 @@ body.privacy::after {
 .lk-banner {
   position: fixed; left: 50%; transform: translateX(-50%); top: calc(.6rem + env(safe-area-inset-top)); z-index: 220;
   display: flex; align-items: center; gap: .7rem; width: min(30rem, calc(100% - 1.2rem));
-  background: #2A2722; color: #fff; border-radius: var(--radius); padding: .6rem .6rem .6rem 1rem; box-shadow: 0 8px 28px rgba(0, 0, 0, .3); font-weight: 600;
+  background: var(--toast); color: var(--toast-ink); border-radius: var(--radius); padding: .6rem .6rem .6rem 1rem; box-shadow: 0 8px 28px rgba(0, 0, 0, .3); font-weight: 600;
 }
-.lk-banner.err { background: var(--bad); }
+.lk-banner.err { background: var(--fill-bad); color: var(--on-fill); }
 .lk-banner span { flex: 1; }
-.lk-banner button { background: none; border: 1px solid rgba(255, 255, 255, .55); color: #fff; border-radius: var(--radius); padding: .35rem .8rem; font-weight: 700; cursor: pointer; min-height: 2.4rem; }
+.lk-banner button { background: none; border: 1px solid var(--toast-line); color: inherit; border-radius: var(--radius); padding: .35rem .8rem; font-weight: 700; cursor: pointer; min-height: 2.4rem; }
 .lk-banner .lk-x { border: none; padding: .35rem .5rem; }

@@ -83,7 +83,7 @@
     var s = String(str)
       .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
       .replace(/[－−–—]/g, '-').replace(/[，,\s]/g, '').replace(/[．。]/g, '.')
-      .replace(/^NT\$?/i, '').replace(/元$/, '');
+      .replace(/^(-?)(?:NTD|NT\$?|TWD|[$＄])/i, '$1').replace(/元$/, '');
     if (s === '') return null;
     if (!/^-?\d+(\.\d+)?$/.test(s)) return NaN;
     var v = parseFloat(s);

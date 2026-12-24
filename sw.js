@@ -1,7 +1,7 @@
 /* 卡費管家 網頁版：離線也能打開（只快取這個網站自己的檔案；雲端同步的要求不經過這裡） */
 'use strict';
-var CACHE = 'kafei-1.4.1-2029926852';
-var FILES = ["./", "index.html", "platform-web.js", "platform.css", "manifest.webmanifest", "app.js", "model.js", "report.js", "sync.js", "calc.js", "style.css", "icon.svg", "vendor/htm-preact-standalone.umd.js", "cloud/kafei-cloud.gs", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"];
+var CACHE = 'kafei-1.5.0-631c13a780';
+var FILES = ["./", "index.html", "platform-web.js", "platform.css", "manifest.webmanifest", "app.js", "theme.js", "model.js", "report.js", "sync.js", "calc.js", "style.css", "icon.svg", "vendor/htm-preact-standalone.umd.js", "cloud/kafei-cloud.gs", "icons/apple-touch-icon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"];
 /* 少了也能用的檔案（圖示、雲端程式範本）：抓不到就算了，不要讓整個離線功能裝不起來 */
 function optional(f) { return /^icons\/|^icon\.svg$|\.gs$|\.webmanifest$/.test(f); }
 function grab(c, f) {

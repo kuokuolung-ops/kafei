@@ -10,7 +10,7 @@
   var PLAT = window.KafeiPlatform || null;
   var IS_WEB = !!PLAT;
   /* 雲端程式（.gs）的版本：.gs 有改才加。跟程式版本分開，換新版程式不用重新部署雲端 */
-  var CLOUD_VER = '1.2.2';
+  var CLOUD_VER = '1.2.3';
   var DEV_THIS = IS_WEB ? '這支手機' : '這台';
 
   /* ---------- 連線（token 只放在記憶體與 sessionStorage） ---------- */
@@ -232,6 +232,7 @@
       value=${shown} placeholder=${p.placeholder || ''} aria-label=${p.label || ''} disabled=${p.disabled}
       ref=${p.inputRef}
       onFocus=${function (e) { setText(M.isNum(p.value) ? String(p.value) : ''); var t = e.target; fresh.current = true; setTimeout(function () { selectNow(t); }, 0); }}
+      onBeforeInput=${function (e) { selectNow(e.target); }}
       onInput=${function (e) {
         fresh.current = false;
         var t = e.target.value; setText(t);
@@ -981,7 +982,7 @@
     return html`<${Modal} title="設定" tabs=${tabs} onClose=${p.onClose}>
       ${tab === 'cards' && html`<div>${roNote}<fieldset class="plain" disabled=${p.ro}><${CardsSettings} data=${data} update=${p.update} removeSetting=${p.removeSetting} /></fieldset></div>`}
       ${tab === 'fixed' && html`<div>${roNote}<fieldset class="plain" disabled=${p.ro}><${FixedSettings} data=${data} update=${p.update} removeSetting=${p.removeSetting} spouse=${sp} me=${me} /></fieldset></div>`}
-      ${tab === 'display' && html`<div><${DisplaySettings} data=${data} update=${p.update} ro=${p.ro} roNote=${roNote} font=${p.font} setFont=${p.setFont} /></div>`}
+      ${tab === 'display' && html`<div><${DisplaySettings} data=${data} update=${p.update} ro=${p.ro} roNote=${roNote} font=${p.font} setFont=${p.setFont} theme=${p.theme} setTheme=${p.setTheme} /></div>`}
       ${tab === 'data' && html`<${DataSettings} info=${p.info} toast=${p.toast} onRestored=${p.onRestored} ro=${p.ro} cloudOn=${p.cloud && p.cloud.sync.mode !== 'off'} getJSON=${p.getJSON} />`}
       ${tab === 'cloud' && html`<${CloudSettings} cloud=${p.cloud} info=${p.info} toast=${p.toast} />`}
       ${tab === 'phone' && html`<${SecuritySettings} toast=${p.toast} pending=${!!(p.cloud && p.cloud.sync && (p.cloud.sync.pending || ((p.cloud.cfg && p.cloud.cfg.inbox) || []).length))} />`}
@@ -1052,6 +1053,31 @@
     </div>`;
   }
 
+  /* 畫面顏色：每一台各自記。按鈕本身就是那個顏色的樣子 */
+  function hourText(h) { return h === 0 ? '半夜 12 點' : h < 12 ? '早上 ' + h + ' 點' : h < 18 ? '下午 ' + (h - 12) + ' 點' : '晚上 ' + (h - 12) + ' 點'; }
+  function hourOpts(list, v) { return (list.indexOf(v) >= 0 ? list : list.concat([v])).map(function (h) { return html`<option key=${h} value=${h}>${hourText(h)}</option>`; }); }
+  function ThemeSettings(p) {
+    var T = window.KafeiTheme, v = T.parse(p.theme), auto = v.mode === 'auto', dev = IS_WEB ? 'iPhone' : 'Windows';
+    function set(ch) { p.setTheme(T.build(Object.assign({}, v, ch))); }
+    var hint = auto ? (v.clock ? '到了深夜時間，或 ' : '') + dev + ' 開著深色模式' + (v.clock ? '' : '時') + '，就換成深夜；其他時候用平常那個顏色。'
+      : { light: '白底深字，白天、辦公室看最清楚。', eye: '米黃底深字，比白底暗一點、柔一點。', dark: '黑底淺字，晚上燈光暗的時候用。' }[v.mode];
+    return html`<div class="set-section"><h3>畫面顏色（只改${DEV_THIS}）</h3>
+      <div class="theme-choices" role="group" aria-label="畫面顏色">${[['light', '一般'], ['eye', '護眼'], ['dark', '深夜'], ['auto', '自動']].map(function (o) {
+        var on = v.mode === o[0];
+        return html`<button key=${o[0]} class=${'t-' + o[0] + (auto && v.day === 'eye' ? ' eye' : '') + (on ? ' on' : '')} aria-pressed=${on} onClick=${function () { if (!on) set({ mode: o[0], day: v.mode === 'eye' ? 'eye' : 'light' }); }}><b>${o[1]}</b></button>`;
+      })}</div>
+      <p class="hint">${hint}</p>
+      ${auto ? html`<div class="theme-auto">
+        <div class="ta-row"><span class="ta-l">平常用</span><div class="seg" role="group" aria-label="平常用哪一種">${[['light', '一般'], ['eye', '護眼']].map(function (o) {
+          return html`<button key=${o[0]} class=${v.day === o[0] ? 'on half' : ''} aria-pressed=${v.day === o[0]} onClick=${function () { set({ day: o[0] }); }}>${o[1]}</button>`;
+        })}</div></div>
+        <div class="ta-row"><span class="ta-l">深夜時間</span><span class="ta-r"><select aria-label="深夜時間從幾點開始" value=${v.clock ? String(v.from) : 'off'} onChange=${function (e) { set(e.target.value === 'off' ? { clock: false } : { clock: true, from: +e.target.value }); }}>
+            ${hourOpts([16, 17, 18, 19, 20, 21, 22, 23, 0], v.from)}<option value="off">不看時間</option></select>
+          ${v.clock ? html`<span class="ta-to">到 <select aria-label="深夜時間到幾點結束" value=${String(v.to)} onChange=${function (e) { set({ to: +e.target.value }); }}>${hourOpts([4, 5, 6, 7, 8, 9, 10], v.to)}</select></span>` : null}</span></div>
+      </div>` : null}
+    </div>`;
+  }
+
   function DisplaySettings(p) {
     var s = p.data.settings;
     function set(fn) { p.update(function (d) { fn(d.settings); }); }
@@ -1060,6 +1086,7 @@
     var local = !!(PLAT && p.setFont);
     var cur = local ? (p.font || s.fontSize) : s.fontSize;
     return html`<div>
+      ${p.setTheme ? html`<${ThemeSettings} theme=${p.theme} setTheme=${p.setTheme} />` : null}
       <div class="set-section"><h3>字體大小${local ? '（只改這支手機）' : ''}</h3>
         <fieldset class="plain" disabled=${!local && p.ro}>
         <div class="font-choices">${[['standard', '標準', '16px'], ['large', '大', '18px'], ['xlarge', '特大', '21px']].map(function (o) {
@@ -1381,7 +1408,7 @@
         ${outdated ? (IS_WEB ? html`<div class="cloud-warn"><b>雲端程式是 v${cloudVer}，新版是 v${CLOUD_VER}</b>
             <p>同步照樣可以用。要更新雲端程式，請在電腦版的「設定 → 雲端同步 → 雲端程式」照步驟更新（網址不會變）。</p></div>`
           : html`<div class="cloud-warn"><b>雲端程式是 v${cloudVer}，新版是 v${CLOUD_VER}</b>
-            <p>同步照樣可以用；要讓手機頁也用新版的算法，請更新雲端程式：</p>
+            <p>同步照樣可以用。換成新的，老婆的連結才會有深夜模式：</p>
             <ol><li>按下面「複製程式碼」</li><li>到 Apps Script 把程式碼整份換掉、存檔</li><li>「部署 → 管理部署作業」→ 鉛筆圖示 → 版本選「新版本」→「部署」（網址不會變）</li></ol></div>`)
           : html`<p class="hint">${cloudVer ? '雲端程式 v' + cloudVer + '（是最新的）。' : ''}${cfg.where ? '資料放在：' + cfg.where : ''}</p>`}
         ${IS_WEB ? null : html`<div class="row"><button class="btn" disabled=${!!busy} onClick=${copyCode}><${Icon} n="copy" />${busy === 'code' ? '準備中…' : '複製程式碼'}</button></div>
@@ -1488,6 +1515,7 @@
     var qaS = useState(false), adding = qaS[0], setAdding = qaS[1];   // 記一筆
     var fbS = useState(null), focusBill = fbS[0], setFocusBill = fbS[1];   // 按「填帳單」：打開那張卡、游標放在帳單金額
     var fpS = useState(function () { return PLAT && PLAT.getPref ? PLAT.getPref('fontSize') : null; }), fontPref = fpS[0], setFontPref = fpS[1];
+    var thS = useState(function () { return window.KafeiTheme ? window.KafeiTheme.get() : 'light'; }), themePref = thS[0], setThemePref = thS[1];   // 畫面顏色（只記在這台）
     var narrow = useNarrow();
     var lastInput = useRef(Date.now());   // 最後一次有人動這台（滑鼠、鍵盤、手指）
     var info = useRef(null);
@@ -1514,6 +1542,25 @@
     }, []);
 
     function go(key) { userNav.current = true; setK(key); }
+
+    /* 畫面顏色：手機由 theme.js 自己記；電腦存在雲端設定檔（不是帳的資料），下次打開由程式先寫進頁面 */
+    function setTheme(v) {
+      window.KafeiTheme.set(v);
+      v = window.KafeiTheme.get();
+      setThemePref(v);
+      if (IS_WEB) return;
+      var cfg = cloud.current.cfg;
+      if (!cfg) { toast('這次先用這個顏色；設定檔讀不到，下次打開會變回原本的', { err: true, ms: 6000 }); return; }
+      cfg.theme = v;
+      saveCfg(cfg).catch(function (e) { toast('顏色設定沒有存到：' + e.message, { err: true, ms: 6000 }); });
+    }
+    // 電腦：視窗最上面的標題列也跟著換顏色
+    useEffect(function () {
+      if (IS_WEB || !window.KafeiTheme) return;
+      var tell = function (t) { api('theme', { theme: t }).catch(noop); };
+      tell(window.KafeiTheme.shown());
+      return window.KafeiTheme.onChange(tell);
+    }, []);
 
     function adopt(raw, isNew) {
       var d = M.normalize(raw || M.newData());
@@ -1689,7 +1736,7 @@
         return (c.ctl ? c.ctl.beforeClose(5000) : Promise.resolve()).then(function () {
           stopSync();
           setSync({ mode: 'off' });
-          c.cfg = { devId: c.cfg.devId, devName: c.cfg.devName, machine: c.cfg.machine, inbox: c.cfg.inbox };
+          c.cfg = { devId: c.cfg.devId, devName: c.cfg.devName, machine: c.cfg.machine, inbox: c.cfg.inbox, theme: c.cfg.theme };
           return saveCfg(c.cfg);
         });
       },
@@ -2041,6 +2088,7 @@
       ${modal === 'year' && html`<${YearModal} data=${data} k=${k} now=${now} go=${function (key) { go(key); setModal(null); }} onClose=${function () { setModal(null); }} />`}
       ${settingsOpen && html`<${SettingsModal} key=${modal} tab=${modal === 'settings:cloud' ? 'cloud' : 'cards'} data=${data} update=${update} removeSetting=${removeSetting}
         info=${info.current} toast=${toast} ro=${ro} cloud=${cloudProps}
+        theme=${themePref} setTheme=${window.KafeiTheme ? setTheme : null}
         font=${fontPref} setFont=${PLAT && PLAT.setPref ? function (v) { PLAT.setPref('fontSize', v); setFontPref(v); } : null}
         getJSON=${function () { return dataRef.current ? JSON.stringify(dataRef.current) : null; }}
         onRestored=${function (raw) { adopt(raw, false); }} onClose=${function () { setModal(null); }} />`}
